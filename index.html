@@ -1,0 +1,2306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>iSurveillanz Global Time Dashboard</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet" />
+
+    <!-- Font Awesome 6 (Free) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+    <style>
+        /* ============================================================
+           CSS VARIABLES / THEMING
+           ============================================================ */
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: rgba(255, 255, 255, 0.06);
+            --bg-card-hover: rgba(255, 255, 255, 0.10);
+            --text-primary: #f0f4ff;
+            --text-secondary: #a0b4d0;
+            --text-muted: #6a7f9f;
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --shadow-glass: 0 12px 48px rgba(0, 0, 0, 0.6);
+            --shadow-glow: 0 0 40px rgba(99, 102, 241, 0.15);
+            --radius-lg: 28px;
+            --radius-md: 18px;
+            --radius-sm: 12px;
+            --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --transition: 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            --glass-blur: blur(18px);
+            --status-sleeping: #6b7b9a;
+            --status-wake: #fbbf24;
+            --status-working: #34d399;
+            --status-evening: #fb923c;
+        }
+
+        /* Light theme overrides */
+        [data-theme="light"] {
+            --bg-primary: #eef2f7;
+            --bg-secondary: #dce3ed;
+            --bg-card: rgba(255, 255, 255, 0.60);
+            --bg-card-hover: rgba(255, 255, 255, 0.80);
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #64748b;
+            --border-glass: rgba(0, 0, 0, 0.06);
+            --shadow-glass: 0 12px 48px rgba(0, 0, 0, 0.10);
+            --shadow-glow: 0 0 40px rgba(99, 102, 241, 0.08);
+        }
+
+        /* ============================================================
+           RESET & BASE
+           ============================================================ */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            font-size: 16px;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 20px;
+            transition: background var(--transition), color var(--transition);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Background layer for dynamic scenes */
+        #bg-scene {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            transition: background var(--transition);
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        /* ============================================================
+           DYNAMIC BACKGROUND SCENES
+           ============================================================ */
+        #bg-scene.night {
+            background: linear-gradient(180deg, #0b1120 0%, #1a1a3e 40%, #0f1b2d 100%);
+        }
+        #bg-scene.night .stars {
+            opacity: 1;
+        }
+        #bg-scene.night .moon {
+            opacity: 1;
+            transform: translate(0, 0) scale(1);
+        }
+        #bg-scene.night .sun {
+            opacity: 0;
+            transform: translate(0, 60px) scale(0.6);
+        }
+
+        #bg-scene.morning {
+            background: linear-gradient(180deg, #fda4af 0%, #fcd34d 40%, #fde68a 70%, #fef3c7 100%);
+        }
+        #bg-scene.morning .sun {
+            opacity: 1;
+            transform: translate(0, 0) scale(1);
+        }
+        #bg-scene.morning .moon {
+            opacity: 0.2;
+            transform: translate(40px, -40px) scale(0.7);
+        }
+        #bg-scene.morning .stars {
+            opacity: 0.1;
+        }
+
+        #bg-scene.day {
+            background: linear-gradient(180deg, #38bdf8 0%, #7dd3fc 40%, #bae6fd 70%, #e0f2fe 100%);
+        }
+        #bg-scene.day .sun {
+            opacity: 1;
+            transform: translate(0, 0) scale(1.1);
+        }
+        #bg-scene.day .moon {
+            opacity: 0;
+            transform: translate(60px, -60px) scale(0.5);
+        }
+        #bg-scene.day .stars {
+            opacity: 0;
+        }
+
+        #bg-scene.evening {
+            background: linear-gradient(180deg, #f97316 0%, #fb923c 30%, #fcd34d 60%, #fef3c7 85%, #1e1b4b 100%);
+        }
+        #bg-scene.evening .sun {
+            opacity: 0.8;
+            transform: translate(0, 20px) scale(0.9);
+        }
+        #bg-scene.evening .moon {
+            opacity: 0.4;
+            transform: translate(-30px, -30px) scale(0.8);
+        }
+        #bg-scene.evening .stars {
+            opacity: 0.3;
+        }
+
+        /* Sun */
+        .sun {
+            position: absolute;
+            top: 8%;
+            right: 12%;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fef08a 20%, #f59e0b 70%, #f97316 100%);
+            box-shadow: 0 0 80px rgba(251, 191, 36, 0.6), 0 0 160px rgba(251, 191, 36, 0.3);
+            transition: all 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            opacity: 0;
+            transform: translate(0, 60px) scale(0.6);
+            pointer-events: none;
+        }
+        .sun::after {
+            content: '';
+            position: absolute;
+            top: -20%;
+            left: -20%;
+            width: 140%;
+            height: 140%;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, transparent 70%);
+            animation: pulse-glow 4s ease-in-out infinite;
+        }
+        @keyframes pulse-glow {
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 0.5;
+            }
+            50% {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+        }
+
+        /* Moon */
+        .moon {
+            position: absolute;
+            top: 6%;
+            right: 10%;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #f0f4ff 10%, #c8d6e5 50%, #8395a7 90%);
+            box-shadow: 0 0 60px rgba(200, 214, 229, 0.3), 0 0 120px rgba(200, 214, 229, 0.1);
+            transition: all 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            opacity: 0;
+            transform: translate(60px, -60px) scale(0.5);
+            pointer-events: none;
+        }
+        .moon::after {
+            content: '';
+            position: absolute;
+            top: 15%;
+            left: 25%;
+            width: 20%;
+            height: 20%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .moon::before {
+            content: '';
+            position: absolute;
+            bottom: 25%;
+            right: 20%;
+            width: 12%;
+            height: 12%;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        /* Stars */
+        .stars {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 1.2s ease;
+        }
+        .star {
+            position: absolute;
+            width: 3px;
+            height: 3px;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle var(--dur, 3s) ease-in-out infinite alternate;
+        }
+        @keyframes twinkle {
+            0% {
+                opacity: 0.2;
+                transform: scale(0.8);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1.2);
+            }
+        }
+
+        /* Clouds */
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 80px;
+            filter: blur(1px);
+            pointer-events: none;
+            animation: cloud-drift var(--speed, 40s) linear infinite;
+        }
+        .cloud::before,
+        .cloud::after {
+            content: '';
+            position: absolute;
+            background: inherit;
+            border-radius: inherit;
+        }
+        .cloud-1 {
+            width: 200px;
+            height: 40px;
+            top: 12%;
+            left: -200px;
+            --speed: 50s;
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .cloud-1::before {
+            width: 80px;
+            height: 50px;
+            top: -20px;
+            left: 30px;
+        }
+        .cloud-1::after {
+            width: 100px;
+            height: 45px;
+            top: -15px;
+            left: 70px;
+        }
+        .cloud-2 {
+            width: 260px;
+            height: 36px;
+            top: 22%;
+            left: -260px;
+            --speed: 65s;
+            background: rgba(255, 255, 255, 0.06);
+        }
+        .cloud-2::before {
+            width: 90px;
+            height: 55px;
+            top: -22px;
+            left: 40px;
+        }
+        .cloud-2::after {
+            width: 120px;
+            height: 48px;
+            top: -18px;
+            left: 100px;
+        }
+        .cloud-3 {
+            width: 180px;
+            height: 32px;
+            top: 32%;
+            left: -180px;
+            --speed: 55s;
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .cloud-3::before {
+            width: 70px;
+            height: 40px;
+            top: -16px;
+            left: 25px;
+        }
+        .cloud-3::after {
+            width: 90px;
+            height: 38px;
+            top: -12px;
+            left: 60px;
+        }
+
+        @keyframes cloud-drift {
+            0% {
+                transform: translateX(0);
+            }
+            100% {
+                transform: translateX(calc(100vw + 400px));
+            }
+        }
+
+        /* ============================================================
+           LAYOUT CONTAINER
+           ============================================================ */
+        .app-container {
+            position: relative;
+            z-index: 1;
+            max-width: 1440px;
+            margin: 0 auto;
+        }
+
+        /* ============================================================
+           HEADER
+           ============================================================ */
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 28px;
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-glass), var(--shadow-glow);
+            margin-bottom: 28px;
+            transition: all var(--transition);
+        }
+
+        .header-left {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .header-left h1 {
+            font-size: 1.7rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #f0f4ff 0%, #818cf8 60%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        [data-theme="light"] .header-left h1 {
+            background: linear-gradient(135deg, #1e1b4b 0%, #4f46e5 60%, #7c3aed 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header-left .subtitle {
+            font-size: 0.85rem;
+            font-weight: 400;
+            color: var(--text-secondary);
+            letter-spacing: 0.3px;
+        }
+
+        .header-right {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px 24px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        .header-right .info-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .header-right .info-item i {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+        .header-right .info-item .live-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #34d399;
+            animation: live-pulse 1.2s ease-in-out infinite;
+            margin-right: 2px;
+        }
+        @keyframes live-pulse {
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            50% {
+                opacity: 0.3;
+                transform: scale(0.7);
+            }
+        }
+        .header-right .info-item .status-badge {
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            background: rgba(52, 211, 153, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(52, 211, 153, 0.2);
+        }
+
+        /* ============================================================
+           TOOLBAR
+           ============================================================ */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 28px;
+            padding: 12px 18px;
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            align-items: center;
+        }
+        .toolbar .spacer {
+            flex: 1;
+        }
+        .toolbar .btn-tool {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            font-family: var(--font);
+        }
+        .toolbar .btn-tool:hover {
+            background: rgba(255, 255, 255, 0.10);
+            color: var(--text-primary);
+            border-color: rgba(255, 255, 255, 0.15);
+            transform: translateY(-1px);
+        }
+        .toolbar .btn-tool i {
+            font-size: 0.9rem;
+        }
+        .toolbar .btn-tool.active {
+            background: rgba(99, 102, 241, 0.2);
+            border-color: rgba(99, 102, 241, 0.3);
+            color: #818cf8;
+        }
+
+        /* ============================================================
+           CLOCK CARDS GRID
+           ============================================================ */
+        .clocks-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin-bottom: 28px;
+        }
+
+        .clock-card {
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            padding: 24px 22px 20px;
+            box-shadow: var(--shadow-glass), var(--shadow-glow);
+            transition: all var(--transition);
+            position: relative;
+            overflow: hidden;
+            animation: card-float 6s ease-in-out infinite;
+        }
+        .clock-card:hover {
+            transform: translateY(-6px);
+            background: var(--bg-card-hover);
+            box-shadow: var(--shadow-glass), 0 0 60px rgba(99, 102, 241, 0.10);
+        }
+        .clock-card:nth-child(2) {
+            animation-delay: -2s;
+        }
+        .clock-card:nth-child(3) {
+            animation-delay: -4s;
+        }
+
+        @keyframes card-float {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-6px);
+            }
+        }
+
+        .clock-card .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .clock-card .card-header .flag {
+            font-size: 2rem;
+            line-height: 1;
+        }
+        .clock-card .card-header .city-info {
+            flex: 1;
+        }
+        .clock-card .card-header .city-info .city-name {
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .clock-card .card-header .city-info .city-sub {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        .clock-card .digital-clock {
+            font-size: 2.8rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-primary);
+            line-height: 1.1;
+            margin: 6px 0 2px;
+            font-family: var(--font);
+        }
+        .clock-card .digital-clock .ampm {
+            font-size: 1.1rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-left: 6px;
+        }
+        .clock-card .date-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin: 4px 0 10px;
+        }
+        .clock-card .date-row .weekday {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        .clock-card .date-row .timezone {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+        }
+        .clock-card .date-row .utc {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            background: rgba(255, 255, 255, 0.04);
+            padding: 1px 10px;
+            border-radius: 12px;
+        }
+
+        .clock-card .status-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 16px 4px 12px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin-top: 4px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-glass);
+        }
+        .clock-card .status-row .status-icon {
+            font-size: 1rem;
+        }
+
+        /* Analog clock canvas */
+        .clock-card .analog-wrapper {
+            display: flex;
+            justify-content: center;
+            margin: 14px 0 6px;
+        }
+        .clock-card .analog-wrapper canvas {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.25);
+            border: 2px solid var(--border-glass);
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.2);
+        }
+        [data-theme="light"] .clock-card .analog-wrapper canvas {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        /* ============================================================
+           TIMELINE SECTION
+           ============================================================ */
+        .timeline-section {
+            margin-bottom: 28px;
+            padding: 20px 24px 24px;
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-glass);
+        }
+        .timeline-section h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+            letter-spacing: 0.3px;
+        }
+        .timeline-row {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 16px;
+        }
+        .timeline-row:last-child {
+            margin-bottom: 0;
+        }
+        .timeline-row .tl-label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+        .timeline-row .tl-track {
+            position: relative;
+            height: 8px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.06);
+            overflow: visible;
+        }
+        .timeline-row .tl-track .tl-seg {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            border-radius: 12px;
+            transition: width 0.5s ease;
+        }
+        .timeline-row .tl-track .tl-marker {
+            position: absolute;
+            top: -4px;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #818cf8;
+            border: 2px solid var(--bg-primary);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.5);
+            transform: translateX(-50%);
+            transition: left 0.5s ease;
+            z-index: 2;
+        }
+        .timeline-row .tl-track .tl-marker::after {
+            content: '';
+            position: absolute;
+            top: -6px;
+            left: -6px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: 2px solid rgba(99, 102, 241, 0.2);
+            animation: marker-pulse 2s ease-in-out infinite;
+        }
+        @keyframes marker-pulse {
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 0.6;
+            }
+            50% {
+                transform: scale(1.3);
+                opacity: 0;
+            }
+        }
+        .tl-legend {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-top: 6px;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+        .tl-legend span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .tl-legend .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        /* ============================================================
+           TIME DIFFERENCE CARD
+           ============================================================ */
+        .diff-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .diff-card {
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            text-align: center;
+            box-shadow: var(--shadow-glass);
+            transition: all var(--transition);
+        }
+        .diff-card:hover {
+            transform: translateY(-3px);
+            background: var(--bg-card-hover);
+        }
+        .diff-card .diff-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            letter-spacing: 0.3px;
+        }
+        .diff-card .diff-value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 4px;
+        }
+        .diff-card .diff-value.positive {
+            color: #34d399;
+        }
+        .diff-card .diff-value.negative {
+            color: #f87171;
+        }
+
+        /* ============================================================
+           NEXT EVENT
+           ============================================================ */
+        .next-event-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 28px;
+        }
+        .next-event-card {
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 14px 18px;
+            box-shadow: var(--shadow-glass);
+            text-align: center;
+            transition: all var(--transition);
+        }
+        .next-event-card:hover {
+            transform: translateY(-3px);
+            background: var(--bg-card-hover);
+        }
+        .next-event-card .ne-location {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+        .next-event-card .ne-event {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin: 4px 0;
+        }
+        .next-event-card .ne-countdown {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #818cf8;
+            font-variant-numeric: tabular-nums;
+        }
+        .next-event-card .ne-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        /* ============================================================
+           WORLD MAP
+           ============================================================ */
+        .map-section {
+            margin-bottom: 28px;
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-lg);
+            padding: 20px 24px 24px;
+            box-shadow: var(--shadow-glass);
+            overflow: hidden;
+            position: relative;
+        }
+        .map-section h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 14px;
+        }
+        .map-container {
+            width: 100%;
+            max-height: 260px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        .map-container svg {
+            width: 100%;
+            height: auto;
+            max-height: 240px;
+            border-radius: var(--radius-sm);
+        }
+        .map-container .map-pin {
+            animation: pin-bob 2.5s ease-in-out infinite;
+        }
+        .map-container .map-pin:nth-child(2) {
+            animation-delay: -0.8s;
+        }
+        .map-container .map-pin:nth-child(3) {
+            animation-delay: -1.6s;
+        }
+        @keyframes pin-bob {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-6px);
+            }
+        }
+        .map-container .connection-line {
+            stroke-dasharray: 6 6;
+            animation: dash-flow 2s linear infinite;
+        }
+        @keyframes dash-flow {
+            to {
+                stroke-dashoffset: -12;
+            }
+        }
+
+        /* ============================================================
+           COPY BUTTONS
+           ============================================================ */
+        .copy-section {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 28px;
+            padding: 16px 20px;
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-glass);
+            align-items: center;
+        }
+        .copy-section .copy-label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-right: 6px;
+        }
+        .copy-section .btn-copy {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 16px;
+            border: none;
+            border-radius: var(--radius-sm);
+            background: rgba(99, 102, 241, 0.15);
+            color: #818cf8;
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            font-family: var(--font);
+            border: 1px solid transparent;
+        }
+        .copy-section .btn-copy:hover {
+            background: rgba(99, 102, 241, 0.25);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.15);
+        }
+        .copy-section .btn-copy i {
+            font-size: 0.8rem;
+        }
+        .copy-section .btn-copy.primary {
+            background: rgba(52, 211, 153, 0.15);
+            color: #34d399;
+        }
+        .copy-section .btn-copy.primary:hover {
+            background: rgba(52, 211, 153, 0.25);
+        }
+
+        /* ============================================================
+           QUICK MESSAGE
+           ============================================================ */
+        .quick-msg-section {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 28px;
+            padding: 14px 20px;
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-glass);
+            align-items: center;
+        }
+        .quick-msg-section .qm-label {
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-right: 6px;
+        }
+        .quick-msg-section .btn-qm {
+            padding: 6px 16px;
+            border: none;
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            font-family: var(--font);
+            border: 1px solid var(--border-glass);
+        }
+        .quick-msg-section .btn-qm:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text-primary);
+            transform: translateY(-2px);
+        }
+
+        /* ============================================================
+           MONITORING PANEL
+           ============================================================ */
+        .monitor-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .monitor-card {
+            background: var(--bg-card);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--border-glass);
+            border-radius: var(--radius-md);
+            padding: 16px 18px;
+            box-shadow: var(--shadow-glass);
+            text-align: center;
+            transition: all var(--transition);
+        }
+        .monitor-card:hover {
+            transform: translateY(-3px);
+            background: var(--bg-card-hover);
+        }
+        .monitor-card .mc-flag {
+            font-size: 1.6rem;
+        }
+        .monitor-card .mc-city {
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin: 2px 0;
+        }
+        .monitor-card .mc-time {
+            font-size: 1.3rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-primary);
+        }
+        .monitor-card .mc-status {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        /* ============================================================
+           TOAST NOTIFICATION
+           ============================================================ */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 14px 28px;
+            background: rgba(16, 24, 40, 0.92);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-radius: var(--radius-sm);
+            color: #f0f4ff;
+            font-size: 0.9rem;
+            font-weight: 500;
+            box-shadow: 0 12px 48px rgba(0, 0, 0, 0.5);
+            z-index: 9999;
+            transform: translateY(120px);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        #toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+        #toast i {
+            color: #34d399;
+            font-size: 1.2rem;
+        }
+        [data-theme="light"] #toast {
+            background: rgba(240, 244, 255, 0.95);
+            color: #0f172a;
+            border-color: rgba(0, 0, 0, 0.06);
+        }
+
+        /* ============================================================
+           FOOTER
+           ============================================================ */
+        .footer {
+            text-align: center;
+            padding: 20px 0 8px;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            border-top: 1px solid var(--border-glass);
+            margin-top: 8px;
+        }
+        .footer strong {
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+        .footer .live-badge {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #34d399;
+            animation: live-pulse 1.2s ease-in-out infinite;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+
+        /* ============================================================
+           RESPONSIVE
+           ============================================================ */
+        @media (max-width: 1024px) {
+            .header-left h1 {
+                font-size: 1.4rem;
+            }
+            .clocks-grid {
+                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 12px;
+            }
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+                padding: 16px 18px;
+            }
+            .header-right {
+                width: 100%;
+                justify-content: flex-start;
+                gap: 10px 16px;
+                font-size: 0.75rem;
+                flex-wrap: wrap;
+            }
+            .header-left h1 {
+                font-size: 1.2rem;
+            }
+            .clocks-grid {
+                grid-template-columns: 1fr;
+                gap: 18px;
+            }
+            .clock-card .digital-clock {
+                font-size: 2.2rem;
+            }
+            .clock-card .analog-wrapper canvas {
+                width: 100px;
+                height: 100px;
+            }
+            .diff-section {
+                grid-template-columns: 1fr 1fr;
+            }
+            .next-event-section {
+                grid-template-columns: 1fr 1fr;
+            }
+            .monitor-section {
+                grid-template-columns: 1fr;
+            }
+            .copy-section {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .copy-section .btn-copy {
+                justify-content: center;
+            }
+            .quick-msg-section {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            .toolbar {
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            .toolbar .spacer {
+                display: none;
+            }
+            .map-container svg {
+                max-height: 160px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header-left h1 {
+                font-size: 1rem;
+            }
+            .header-right .info-item {
+                font-size: 0.7rem;
+            }
+            .clock-card {
+                padding: 18px 16px;
+            }
+            .clock-card .digital-clock {
+                font-size: 1.8rem;
+            }
+            .clock-card .analog-wrapper canvas {
+                width: 80px;
+                height: 80px;
+            }
+            .diff-section {
+                grid-template-columns: 1fr;
+            }
+            .next-event-section {
+                grid-template-columns: 1fr;
+            }
+            .timeline-section {
+                padding: 14px 16px;
+            }
+            .map-section {
+                padding: 14px 16px;
+            }
+            #toast {
+                bottom: 16px;
+                right: 16px;
+                left: 16px;
+                padding: 12px 18px;
+                font-size: 0.8rem;
+                border-radius: var(--radius-sm);
+            }
+        }
+
+        /* ============================================================
+           UTILITY
+           ============================================================ */
+        .hidden {
+            display: none !important;
+        }
+        .text-center {
+            text-align: center;
+        }
+        .mt-1 {
+            margin-top: 8px;
+        }
+        .mb-1 {
+            margin-bottom: 8px;
+        }
+        .gap-1 {
+            gap: 8px;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.20);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ============================================================
+    BACKGROUND SCENE
+    ============================================================ -->
+    <div id="bg-scene" class="night">
+        <div class="sun"></div>
+        <div class="moon"></div>
+        <div class="stars" id="stars-container"></div>
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        <div class="cloud cloud-3"></div>
+    </div>
+
+    <!-- ============================================================
+    TOAST
+    ============================================================ -->
+    <div id="toast"><i class="fas fa-check-circle"></i> <span id="toast-msg">Copied</span></div>
+
+    <!-- ============================================================
+    APP CONTAINER
+    ============================================================ -->
+    <div class="app-container">
+
+        <!-- ==========================================================
+        HEADER
+        ========================================================== -->
+        <header class="header">
+            <div class="header-left">
+                <h1><i class="fas fa-globe-americas" style="margin-right:8px;font-size:0.8em;background:linear-gradient(135deg,#f0f4ff,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;"></i>iSurveillanz Global Time Dashboard</h1>
+                <div class="subtitle">Pune • Los Angeles • New York</div>
+            </div>
+            <div class="header-right">
+                <span class="info-item"><i class="far fa-calendar-alt"></i> <span id="header-date">--</span></span>
+                <span class="info-item"><i class="far fa-clock"></i> <span id="header-seconds">--</span></span>
+                <span class="info-item"><i class="fas fa-wifi"></i> <span id="header-internet" class="status-badge">Online</span></span>
+                <span class="info-item"><i class="fas fa-sun"></i> <span id="header-dst">--</span></span>
+                <span class="info-item"><i class="fas fa-desktop"></i> <span id="header-browser-time">--</span></span>
+            </div>
+        </header>
+
+        <!-- ==========================================================
+        TOOLBAR
+        ========================================================== -->
+        <div class="toolbar">
+            <button class="btn-tool" id="btn-fullscreen" title="Fullscreen (F)"><i class="fas fa-expand"></i> Fullscreen</button>
+            <button class="btn-tool active" id="btn-dark" title="Dark Mode (D)"><i class="fas fa-moon"></i> Dark</button>
+            <button class="btn-tool" id="btn-light" title="Light Mode (L)"><i class="fas fa-sun"></i> Light</button>
+            <button class="btn-tool" id="btn-theme-auto" title="Auto Theme"><i class="fas fa-adjust"></i> Auto</button>
+            <span class="spacer"></span>
+            <button class="btn-tool active" id="btn-format-12" title="12 Hour (T)"><i class="fas fa-clock"></i> 12h</button>
+            <button class="btn-tool" id="btn-format-24" title="24 Hour (T)"><i class="fas fa-clock"></i> 24h</button>
+            <button class="btn-tool" id="btn-copy-all" title="Copy All Times (C)"><i class="fas fa-copy"></i> Copy All</button>
+        </div>
+
+        <!-- ==========================================================
+        CLOCKS GRID
+        ========================================================== -->
+        <div class="clocks-grid" id="clocks-grid">
+            <!-- Cards injected by JS -->
+        </div>
+
+        <!-- ==========================================================
+        TIMELINE
+        ========================================================== -->
+        <section class="timeline-section" id="timeline-section">
+            <h3><i class="fas fa-chart-line" style="margin-right:8px;color:var(--text-muted);"></i>Daily Activity Timeline</h3>
+            <div id="timeline-container">
+                <!-- Injected by JS -->
+            </div>
+            <div class="tl-legend">
+                <span><span class="dot" style="background:#6b7b9a;"></span> Sleeping</span>
+                <span><span class="dot" style="background:#fbbf24;"></span> Wake Up</span>
+                <span><span class="dot" style="background:#34d399;"></span> Working</span>
+                <span><span class="dot" style="background:#fb923c;"></span> Evening</span>
+                <span style="margin-left:auto;"><i class="fas fa-circle" style="color:#818cf8;font-size:0.6rem;"></i> Current</span>
+            </div>
+        </section>
+
+        <!-- ==========================================================
+        TIME DIFFERENCE
+        ========================================================== -->
+        <div class="diff-section" id="diff-section">
+            <!-- Injected by JS -->
+        </div>
+
+        <!-- ==========================================================
+        NEXT EVENT
+        ========================================================== -->
+        <div class="next-event-section" id="next-event-section">
+            <!-- Injected by JS -->
+        </div>
+
+        <!-- ==========================================================
+        WORLD MAP
+        ========================================================== -->
+        <section class="map-section">
+            <h3><i class="fas fa-map-marked-alt" style="margin-right:8px;color:var(--text-muted);"></i>Live Locations</h3>
+            <div class="map-container">
+                <svg viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Simplified world outline -->
+                    <path d="M160,120 Q200,80 260,100 Q300,70 340,90 Q380,60 420,80 Q460,60 500,80 Q540,100 580,90 Q620,70 660,100 Q680,120 660,150 Q640,180 620,200 Q640,220 660,250 Q640,280 620,300 Q580,320 540,310 Q500,330 460,310 Q420,330 380,310 Q340,320 300,300 Q260,320 220,300 Q180,280 160,250 Q140,220 120,200 Q100,180 120,150 Q140,130 160,120 Z"
+                    fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5" />
+                    <path d="M160,120 Q200,80 260,100 Q300,70 340,90 Q380,60 420,80 Q460,60 500,80 Q540,100 580,90 Q620,70 660,100 Q680,120 660,150 Q640,180 620,200 Q640,220 660,250 Q640,280 620,300 Q580,320 540,310 Q500,330 460,310 Q420,330 380,310 Q340,320 300,300 Q260,320 220,300 Q180,280 160,250 Q140,220 120,200 Q100,180 120,150 Q140,130 160,120 Z"
+                    fill="rgba(255,255,255,0.02)" />
+
+                    <!-- Connections (dotted lines) -->
+                    <line x1="440" y1="200" x2="200" y2="180" stroke="#818cf8" stroke-width="1.5" stroke-dasharray="5 5" class="connection-line" opacity="0.4" />
+                    <line x1="440" y1="200" x2="580" y2="240" stroke="#818cf8" stroke-width="1.5" stroke-dasharray="5 5" class="connection-line" opacity="0.4" />
+                    <line x1="200" y1="180" x2="580" y2="240" stroke="#818cf8" stroke-width="1.5" stroke-dasharray="5 5" class="connection-line" opacity="0.3" />
+
+                    <!-- Pune (India) - ~440,200 -->
+                    <g class="map-pin" transform="translate(440,200)">
+                        <circle cx="0" cy="0" r="10" fill="#818cf8" opacity="0.25" />
+                        <circle cx="0" cy="0" r="6" fill="#818cf8" opacity="0.5" />
+                        <circle cx="0" cy="0" r="3" fill="#a78bfa" />
+                        <text x="12" y="4" font-size="9" fill="var(--text-secondary)" font-family="Inter,sans-serif">Pune</text>
+                    </g>
+
+                    <!-- Los Angeles - ~200,180 -->
+                    <g class="map-pin" transform="translate(200,180)">
+                        <circle cx="0" cy="0" r="10" fill="#34d399" opacity="0.25" />
+                        <circle cx="0" cy="0" r="6" fill="#34d399" opacity="0.5" />
+                        <circle cx="0" cy="0" r="3" fill="#6ee7b7" />
+                        <text x="12" y="4" font-size="9" fill="var(--text-secondary)" font-family="Inter,sans-serif">LA</text>
+                    </g>
+
+                    <!-- New York - ~580,240 -->
+                    <g class="map-pin" transform="translate(580,240)">
+                        <circle cx="0" cy="0" r="10" fill="#f87171" opacity="0.25" />
+                        <circle cx="0" cy="0" r="6" fill="#f87171" opacity="0.5" />
+                        <circle cx="0" cy="0" r="3" fill="#fca5a5" />
+                        <text x="12" y="4" font-size="9" fill="var(--text-secondary)" font-family="Inter,sans-serif">NY</text>
+                    </g>
+                </svg>
+            </div>
+        </section>
+
+        <!-- ==========================================================
+        COPY BUTTONS
+        ========================================================== -->
+        <div class="copy-section">
+            <span class="copy-label"><i class="fas fa-copy"></i> Copy:</span>
+            <button class="btn-copy" data-copy="pune"><i class="fas fa-clock"></i> Pune Time</button>
+            <button class="btn-copy" data-copy="la"><i class="fas fa-clock"></i> Los Angeles</button>
+            <button class="btn-copy" data-copy="ny"><i class="fas fa-clock"></i> New York</button>
+            <button class="btn-copy primary" data-copy="all"><i class="fas fa-copy"></i> All Times</button>
+            <button class="btn-copy" data-copy="monitoring"><i class="fas fa-shield-alt"></i> Monitoring</button>
+            <button class="btn-copy" data-copy="date"><i class="fas fa-calendar"></i> Current Date</button>
+            <button class="btn-copy" data-copy="status"><i class="fas fa-chart-simple"></i> Status Report</button>
+        </div>
+
+        <!-- ==========================================================
+        QUICK MESSAGE
+        ========================================================== -->
+        <div class="quick-msg-section">
+            <span class="qm-label"><i class="fas fa-comment"></i> Quick:</span>
+            <button class="btn-qm" data-msg="🌅 Good Morning">🌅 Good Morning</button>
+            <button class="btn-qm" data-msg="☀️ Good Afternoon">☀️ Good Afternoon</button>
+            <button class="btn-qm" data-msg="🌇 Good Evening">🌇 Good Evening</button>
+            <button class="btn-qm" data-msg="🌙 Good Night">🌙 Good Night</button>
+            <button class="btn-qm" data-msg="🛡 Monitoring Started">🛡 Monitoring Started</button>
+            <button class="btn-qm" data-msg="✅ Monitoring Completed">✅ Monitoring Completed</button>
+        </div>
+
+        <!-- ==========================================================
+        MONITORING PANEL
+        ========================================================== -->
+        <div class="monitor-section" id="monitor-section">
+            <!-- Injected by JS -->
+        </div>
+
+        <!-- ==========================================================
+        FOOTER
+        ========================================================== -->
+        <footer class="footer">
+            <span class="live-badge"></span> Made for <strong>iSurveillanz</strong> &bull; Live Updating Every Second &bull; Version 1.0
+        </footer>
+
+    </div>
+
+    <!-- ============================================================
+    JAVASCRIPT
+    ============================================================ -->
+    <script>
+        (function() {
+            'use strict';
+
+            // =============================================================
+            // CONFIG
+            // =============================================================
+            const LOCATIONS = [{
+                id: 'pune',
+                flag: '🇮🇳',
+                city: 'Pune',
+                subtitle: 'India',
+                tz: 'Asia/Kolkata',
+                displayName: '🏠 My Home',
+                displaySub: 'Pune, India'
+            }, {
+                id: 'la',
+                flag: '🇺🇸',
+                city: 'Los Angeles',
+                subtitle: 'California',
+                tz: 'America/Los_Angeles',
+                displayName: '🌴 Los Angeles',
+                displaySub: 'California'
+            }, {
+                id: 'ny',
+                flag: '🇺🇸',
+                city: 'New York',
+                subtitle: 'United States',
+                tz: 'America/New_York',
+                displayName: '🗽 New York',
+                displaySub: 'United States'
+            }];
+
+            const STATUS_MAP = [
+                { start: 0, end: 5.99, icon: '🌙', label: 'Sleeping' },
+                { start: 6, end: 8.99, icon: '🌅', label: 'Wake Up' },
+                { start: 9, end: 17.99, icon: '☀️', label: 'Working' },
+                { start: 18, end: 20.99, icon: '🌇', label: 'Evening' },
+                { start: 21, end: 23.99, icon: '🌙', label: 'Sleeping' }
+            ];
+
+            let use24Hour = false;
+            let clockInterval = null;
+            let animationFrame = null;
+            let clockInstances = [];
+
+            // =============================================================
+            // DOM REFS
+            // =============================================================
+            const $ = (s) => document.querySelector(s);
+            const $$ = (s) => document.querySelectorAll(s);
+
+            const clocksGrid = $('#clocks-grid');
+            const timelineContainer = $('#timeline-container');
+            const diffSection = $('#diff-section');
+            const nextEventSection = $('#next-event-section');
+            const monitorSection = $('#monitor-section');
+            const toast = $('#toast');
+            const toastMsg = $('#toast-msg');
+
+            const headerDate = $('#header-date');
+            const headerSeconds = $('#header-seconds');
+            const headerInternet = $('#header-internet');
+            const headerDst = $('#header-dst');
+            const headerBrowserTime = $('#header-browser-time');
+
+            const bgScene = $('#bg-scene');
+            const starsContainer = $('#stars-container');
+
+            // =============================================================
+            // STARS GENERATION
+            // =============================================================
+            function generateStars() {
+                starsContainer.innerHTML = '';
+                for (let i = 0; i < 120; i++) {
+                    const star = document.createElement('div');
+                    star.className = 'star';
+                    star.style.left = Math.random() * 100 + '%';
+                    star.style.top = Math.random() * 100 + '%';
+                    star.style.width = (1 + Math.random() * 3) + 'px';
+                    star.style.height = star.style.width;
+                    star.style.setProperty('--dur', (2 + Math.random() * 4) + 's');
+                    star.style.animationDelay = (Math.random() * 5) + 's';
+                    star.style.opacity = 0.2 + Math.random() * 0.6;
+                    starsContainer.appendChild(star);
+                }
+            }
+            generateStars();
+
+            // =============================================================
+            // STATUS HELPERS
+            // =============================================================
+            function getStatus(hours) {
+                for (const s of STATUS_MAP) {
+                    if (hours >= s.start && hours <= s.end) return s;
+                }
+                return STATUS_MAP[0];
+            }
+
+            function getStatusForTz(tz) {
+                const now = new Date();
+                const d = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+                const hours = d.getHours() + d.getMinutes() / 60;
+                return getStatus(hours);
+            }
+
+            function getTimeInTz(tz, format24) {
+                const now = new Date();
+                const d = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+                let h = d.getHours();
+                let m = String(d.getMinutes()).padStart(2, '0');
+                let s = String(d.getSeconds()).padStart(2, '0');
+                let ampm = '';
+                if (!format24) {
+                    ampm = h >= 12 ? 'PM' : 'AM';
+                    h = h % 12 || 12;
+                }
+                const hh = String(h).padStart(2, '0');
+                return { hh, mm: m, ss: s, ampm, hours: d.getHours(), minutes: d.getMinutes(), seconds: d.getSeconds() };
+            }
+
+            function getDateInTz(tz) {
+                const now = new Date();
+                const d = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+                const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                return {
+                    weekday: d.toLocaleDateString('en-US', { weekday: 'long' }),
+                    full: d.toLocaleDateString('en-US', opts),
+                    iso: d.toISOString().slice(0, 10)
+                };
+            }
+
+            function getUtcOffset(tz) {
+                const now = new Date();
+                const d = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+                const offset = -d.getTimezoneOffset();
+                const sign = offset >= 0 ? '+' : '-';
+                const abs = Math.abs(offset);
+                const hrs = String(Math.floor(abs / 60)).padStart(2, '0');
+                const mins = String(abs % 60).padStart(2, '0');
+                return `UTC${sign}${hrs}:${mins}`;
+            }
+
+            function isDst(tz) {
+                const now = new Date();
+                const jan = new Date(now.getFullYear(), 0, 1);
+                const jul = new Date(now.getFullYear(), 6, 1);
+                const d = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+                const offsetJan = -jan.getTimezoneOffset();
+                const offsetJul = -jul.getTimezoneOffset();
+                const offsetNow = -d.getTimezoneOffset();
+                // Compare to standard time (winter)
+                const stdOffset = Math.min(offsetJan, offsetJul);
+                return offsetNow > stdOffset;
+            }
+
+            // =============================================================
+            // RENDER CLOCK CARDS
+            // =============================================================
+            function renderClockCards() {
+                clocksGrid.innerHTML = '';
+                LOCATIONS.forEach((loc, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'clock-card';
+                    card.dataset.loc = loc.id;
+
+                    const now = new Date();
+                    const d = new Date(now.toLocaleString('en-US', { timeZone: loc.tz }));
+                    const time = getTimeInTz(loc.tz, use24Hour);
+                    const date = getDateInTz(loc.tz);
+                    const status = getStatusForTz(loc.tz);
+                    const offset = getUtcOffset(loc.tz);
+                    const dst = isDst(loc.tz);
+
+                    const timeStr = use24Hour ?
+                        `${time.hh}:${time.mm}:${time.ss}` :
+                        `${time.hh}:${time.mm}:${time.ss} <span class="ampm">${time.ampm}</span>`;
+
+                    card.innerHTML = `
+                        <div class="card-header">
+                            <span class="flag">${loc.flag}</span>
+                            <div class="city-info">
+                                <div class="city-name">${loc.displayName}</div>
+                                <div class="city-sub">${loc.displaySub}</div>
+                            </div>
+                        </div>
+                        <div class="digital-clock">${timeStr}</div>
+                        <div class="date-row">
+                            <span class="weekday">${date.weekday}</span>
+                            <span>${date.full}</span>
+                            <span class="timezone">${loc.tz.split('/').pop()}</span>
+                            <span class="utc">${offset}</span>
+                        </div>
+                        <div class="status-row">
+                            <span class="status-icon">${status.icon}</span>
+                            <span>${status.label}</span>
+                            ${dst ? '<span style="margin-left:6px;font-size:0.65rem;color:var(--text-muted);">DST</span>' : ''}
+                        </div>
+                        <div class="analog-wrapper">
+                            <canvas id="analog-${loc.id}" width="240" height="240"></canvas>
+                        </div>
+                    `;
+                    clocksGrid.appendChild(card);
+
+                    // Store for analog updates
+                    clockInstances.push({
+                        id: loc.id,
+                        tz: loc.tz,
+                        canvas: card.querySelector('canvas'),
+                        ctx: card.querySelector('canvas').getContext('2d')
+                    });
+                });
+            }
+
+            // =============================================================
+            // ANALOG CLOCK DRAWING
+            // =============================================================
+            function drawAnalogClock(ctx, tz) {
+                const now = new Date();
+                const d = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+                const h = d.getHours() % 12 || 12;
+                const m = d.getMinutes();
+                const s = d.getSeconds();
+                const ms = d.getMilliseconds();
+
+                const w = 240,
+                    hw = 120,
+                    radius = 108;
+                ctx.clearRect(0, 0, w, w);
+
+                // Background
+                const grad = ctx.createRadialGradient(hw, hw, 10, hw, hw, radius);
+                grad.addColorStop(0, 'rgba(255,255,255,0.06)');
+                grad.addColorStop(1, 'rgba(255,255,255,0.02)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(hw, hw, radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Outer ring
+                ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(hw, hw, radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Hour markers
+                for (let i = 0; i < 12; i++) {
+                    const angle = (i / 12) * Math.PI * 2 - Math.PI / 2;
+                    const len = i % 3 === 0 ? 12 : 6;
+                    const outer = radius - 6;
+                    const inner = outer - len;
+                    ctx.beginPath();
+                    ctx.moveTo(hw + Math.cos(angle) * inner, hw + Math.sin(angle) * inner);
+                    ctx.lineTo(hw + Math.cos(angle) * outer, hw + Math.sin(angle) * outer);
+                    ctx.strokeStyle = i % 3 === 0 ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.2)';
+                    ctx.lineWidth = i % 3 === 0 ? 2.5 : 1.5;
+                    ctx.stroke();
+                }
+
+                // Hour hand
+                const hourAngle = ((h % 12) / 12) * Math.PI * 2 + (m / 60) * (Math.PI * 2 / 12) - Math.PI / 2;
+                ctx.beginPath();
+                ctx.moveTo(hw, hw);
+                ctx.lineTo(hw + Math.cos(hourAngle) * 54, hw + Math.sin(hourAngle) * 54);
+                ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+                ctx.lineWidth = 5;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                // Minute hand
+                const minAngle = (m / 60) * Math.PI * 2 + (s / 60) * (Math.PI * 2 / 60) - Math.PI / 2;
+                ctx.beginPath();
+                ctx.moveTo(hw, hw);
+                ctx.lineTo(hw + Math.cos(minAngle) * 78, hw + Math.sin(minAngle) * 78);
+                ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+
+                // Second hand (smooth)
+                const secAngle = ((s + ms / 1000) / 60) * Math.PI * 2 - Math.PI / 2;
+                ctx.beginPath();
+                ctx.moveTo(hw, hw);
+                ctx.lineTo(hw + Math.cos(secAngle) * 86, hw + Math.sin(secAngle) * 86);
+                ctx.strokeStyle = '#818cf8';
+                ctx.lineWidth = 2;
+                ctx.shadowColor = 'rgba(99,102,241,0.3)';
+                ctx.shadowBlur = 8;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Center dot
+                ctx.beginPath();
+                ctx.arc(hw, hw, 5, 0, Math.PI * 2);
+                ctx.fillStyle = '#818cf8';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(hw, hw, 2, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                ctx.fill();
+            }
+
+            function updateAnalogClocks() {
+                for (const inst of clockInstances) {
+                    drawAnalogClock(inst.ctx, inst.tz);
+                }
+            }
+
+            // =============================================================
+            // UPDATE CLOCK CARDS (digital)
+            // =============================================================
+            function updateClockCards() {
+                const cards = document.querySelectorAll('.clock-card');
+                cards.forEach((card) => {
+                    const locId = card.dataset.loc;
+                    const loc = LOCATIONS.find(l => l.id === locId);
+                    if (!loc) return;
+
+                    const time = getTimeInTz(loc.tz, use24Hour);
+                    const date = getDateInTz(loc.tz);
+                    const status = getStatusForTz(loc.tz);
+                    const offset = getUtcOffset(loc.tz);
+                    const dst = isDst(loc.tz);
+
+                    const timeStr = use24Hour ?
+                        `${time.hh}:${time.mm}:${time.ss}` :
+                        `${time.hh}:${time.mm}:${time.ss} <span class="ampm">${time.ampm}</span>`;
+
+                    const digitalEl = card.querySelector('.digital-clock');
+                    if (digitalEl) digitalEl.innerHTML = timeStr;
+
+                    const dateRow = card.querySelector('.date-row');
+                    if (dateRow) {
+                        const weekdaySpan = dateRow.querySelector('.weekday');
+                        const fullSpan = dateRow.querySelectorAll('span')[1];
+                        const tzSpan = dateRow.querySelector('.timezone');
+                        const utcSpan = dateRow.querySelector('.utc');
+                        if (weekdaySpan) weekdaySpan.textContent = date.weekday;
+                        if (fullSpan) fullSpan.textContent = date.full;
+                        if (tzSpan) tzSpan.textContent = loc.tz.split('/').pop();
+                        if (utcSpan) utcSpan.textContent = offset;
+                    }
+
+                    const statusRow = card.querySelector('.status-row');
+                    if (statusRow) {
+                        const iconSpan = statusRow.querySelector('.status-icon');
+                        const labelSpan = statusRow.querySelectorAll('span')[1];
+                        if (iconSpan) iconSpan.textContent = status.icon;
+                        if (labelSpan) labelSpan.textContent = status.label;
+                        // DST indicator
+                        let dstSpan = statusRow.querySelector('.dst-indicator');
+                        if (dst) {
+                            if (!dstSpan) {
+                                dstSpan = document.createElement('span');
+                                dstSpan.className = 'dst-indicator';
+                                dstSpan.style.cssText =
+                                    'margin-left:6px;font-size:0.65rem;color:var(--text-muted);';
+                                dstSpan.textContent = 'DST';
+                                statusRow.appendChild(dstSpan);
+                            }
+                        } else {
+                            if (dstSpan) dstSpan.remove();
+                        }
+                    }
+                });
+
+                // Update analog
+                updateAnalogClocks();
+            }
+
+            // =============================================================
+            // TIMELINE
+            // =============================================================
+            function renderTimelines() {
+                timelineContainer.innerHTML = '';
+                LOCATIONS.forEach((loc) => {
+                    const row = document.createElement('div');
+                    row.className = 'timeline-row';
+
+                    const now = new Date();
+                    const d = new Date(now.toLocaleString('en-US', { timeZone: loc.tz }));
+                    const hours = d.getHours() + d.getMinutes() / 60;
+
+                    // Build segments
+                    const segments = [];
+                    const statuses = [
+                        { start: 0, end: 6, icon: '🌙', color: '#6b7b9a' },
+                        { start: 6, end: 9, icon: '🌅', color: '#fbbf24' },
+                        { start: 9, end: 18, icon: '☀️', color: '#34d399' },
+                        { start: 18, end: 21, icon: '🌇', color: '#fb923c' },
+                        { start: 21, end: 24, icon: '🌙', color: '#6b7b9a' }
+                    ];
+
+                    const totalWidth = 100;
+                    let segHtml = '';
+                    for (const s of statuses) {
+                        const width = ((s.end - s.start) / 24) * totalWidth;
+                        segHtml += `<div class="tl-seg" style="left:${(s.start/24)*totalWidth}%;width:${width}%;background:${s.color};opacity:0.5;"></div>`;
+                    }
+
+                    const markerPos = (hours / 24) * totalWidth;
+
+                    row.innerHTML = `
+                        <div class="tl-label">
+                            <span>${loc.flag} ${loc.city}</span>
+                            <span>${getStatus(hours).icon} ${getStatus(hours).label}</span>
+                        </div>
+                        <div class="tl-track">
+                            ${segHtml}
+                            <div class="tl-marker" style="left:${markerPos}%;"></div>
+                        </div>
+                    `;
+                    timelineContainer.appendChild(row);
+                });
+            }
+
+            function updateTimelines() {
+                const rows = timelineContainer.querySelectorAll('.timeline-row');
+                rows.forEach((row, idx) => {
+                    const loc = LOCATIONS[idx];
+                    if (!loc) return;
+                    const now = new Date();
+                    const d = new Date(now.toLocaleString('en-US', { timeZone: loc.tz }));
+                    const hours = d.getHours() + d.getMinutes() / 60;
+                    const marker = row.querySelector('.tl-marker');
+                    if (marker) {
+                        marker.style.left = ((hours / 24) * 100) + '%';
+                    }
+                    const label = row.querySelector('.tl-label span:last-child');
+                    if (label) {
+                        const status = getStatus(hours);
+                        label.textContent = `${status.icon} ${status.label}`;
+                    }
+                });
+            }
+
+            // =============================================================
+            // TIME DIFFERENCE
+            // =============================================================
+            function getTimeDiff(tz1, tz2) {
+                const now = new Date();
+                const d1 = new Date(now.toLocaleString('en-US', { timeZone: tz1 }));
+                const d2 = new Date(now.toLocaleString('en-US', { timeZone: tz2 }));
+                const diffMs = d2.getTime() - d1.getTime();
+                const diffH = diffMs / (1000 * 60 * 60);
+                const sign = diffH >= 0 ? '+' : '';
+                const absH = Math.abs(diffH);
+                const hrs = Math.floor(absH);
+                const mins = Math.round((absH - hrs) * 60);
+                return { diffH, sign, hrs, mins, display: `${sign}${hrs}h ${mins}m` };
+            }
+
+            function renderDiffSection() {
+                diffSection.innerHTML = '';
+                const pairs = [
+                    { a: 'pune', b: 'la', label: 'India ⇄ Los Angeles' },
+                    { a: 'pune', b: 'ny', label: 'India ⇄ New York' },
+                    { a: 'la', b: 'ny', label: 'Los Angeles ⇄ New York' }
+                ];
+                for (const p of pairs) {
+                    const locA = LOCATIONS.find(l => l.id === p.a);
+                    const locB = LOCATIONS.find(l => l.id === p.b);
+                    if (!locA || !locB) continue;
+                    const diff = getTimeDiff(locA.tz, locB.tz);
+                    const card = document.createElement('div');
+                    card.className = 'diff-card';
+                    const isPos = diff.diffH >= 0;
+                    card.innerHTML = `
+                        <div class="diff-label">${locA.flag} ${locA.city} → ${locB.flag} ${locB.city}</div>
+                        <div class="diff-value ${isPos ? 'positive' : 'negative'}">${diff.display}</div>
+                    `;
+                    diffSection.appendChild(card);
+                }
+            }
+
+            // =============================================================
+            // NEXT EVENT
+            // =============================================================
+            function getNextEvent(tz) {
+                const now = new Date();
+                const d = new Date(now.toLocaleString('en-US', { timeZone: tz }));
+                const hours = d.getHours() + d.getMinutes() / 60;
+                const currentStatus = getStatus(hours);
+
+                // Find next status change
+                let nextChange = 24;
+                let nextStatus = null;
+                for (const s of STATUS_MAP) {
+                    if (s.start > hours && s.start < nextChange) {
+                        nextChange = s.start;
+                        nextStatus = s;
+                    }
+                }
+                if (!nextStatus) {
+                    // Wrap to next day
+                    nextChange = STATUS_MAP[0].start + 24;
+                    nextStatus = STATUS_MAP[0];
+                }
+
+                const diffHours = nextChange - hours;
+                const diffMins = diffHours * 60;
+                const hrs = Math.floor(diffMins / 60);
+                const mins = Math.round(diffMins % 60);
+
+                return {
+                    current: currentStatus,
+                    next: nextStatus,
+                    hours: hrs,
+                    minutes: mins,
+                    totalMinutes: diffMins
+                };
+            }
+
+            function renderNextEvents() {
+                nextEventSection.innerHTML = '';
+                LOCATIONS.forEach((loc) => {
+                    const ev = getNextEvent(loc.tz);
+                    const card = document.createElement('div');
+                    card.className = 'next-event-card';
+                    const timeStr = ev.hours > 0 ? `${ev.hours}h ${ev.minutes}m` : `${ev.minutes}m`;
+                    card.innerHTML = `
+                        <div class="ne-location">${loc.flag} ${loc.city}</div>
+                        <div class="ne-event">${ev.next.icon} ${ev.next.label}</div>
+                        <div class="ne-countdown">${timeStr}</div>
+                        <div class="ne-label">until next event</div>
+                    `;
+                    nextEventSection.appendChild(card);
+                });
+            }
+
+            function updateNextEvents() {
+                const cards = nextEventSection.querySelectorAll('.next-event-card');
+                cards.forEach((card, idx) => {
+                    const loc = LOCATIONS[idx];
+                    if (!loc) return;
+                    const ev = getNextEvent(loc.tz);
+                    const timeStr = ev.hours > 0 ? `${ev.hours}h ${ev.minutes}m` : `${ev.minutes}m`;
+                    const countdown = card.querySelector('.ne-countdown');
+                    const eventLabel = card.querySelector('.ne-event');
+                    if (countdown) countdown.textContent = timeStr;
+                    if (eventLabel) eventLabel.textContent = `${ev.next.icon} ${ev.next.label}`;
+                });
+            }
+
+            // =============================================================
+            // MONITORING PANEL
+            // =============================================================
+            function renderMonitorPanel() {
+                monitorSection.innerHTML = '';
+                LOCATIONS.forEach((loc) => {
+                    const time = getTimeInTz(loc.tz, use24Hour);
+                    const status = getStatusForTz(loc.tz);
+                    const card = document.createElement('div');
+                    card.className = 'monitor-card';
+                    const timeStr = use24Hour ?
+                        `${time.hh}:${time.mm}:${time.ss}` :
+                        `${time.hh}:${time.mm}:${time.ss} ${time.ampm}`;
+                    card.innerHTML = `
+                        <div class="mc-flag">${loc.flag}</div>
+                        <div class="mc-city">${loc.city}</div>
+                        <div class="mc-time">${timeStr}</div>
+                        <div class="mc-status">${status.icon} ${status.label}</div>
+                    `;
+                    monitorSection.appendChild(card);
+                });
+            }
+
+            function updateMonitorPanel() {
+                const cards = monitorSection.querySelectorAll('.monitor-card');
+                cards.forEach((card, idx) => {
+                    const loc = LOCATIONS[idx];
+                    if (!loc) return;
+                    const time = getTimeInTz(loc.tz, use24Hour);
+                    const status = getStatusForTz(loc.tz);
+                    const timeStr = use24Hour ?
+                        `${time.hh}:${time.mm}:${time.ss}` :
+                        `${time.hh}:${time.mm}:${time.ss} ${time.ampm}`;
+                    const timeEl = card.querySelector('.mc-time');
+                    const statusEl = card.querySelector('.mc-status');
+                    if (timeEl) timeEl.textContent = timeStr;
+                    if (statusEl) statusEl.textContent = `${status.icon} ${status.label}`;
+                });
+            }
+
+            // =============================================================
+            // HEADER UPDATES
+            // =============================================================
+            function updateHeader() {
+                const now = new Date();
+                const opts = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+                headerDate.textContent = now.toLocaleDateString('en-US', opts);
+                headerSeconds.textContent = now.toLocaleTimeString('en-US', { hour12: false });
+                headerBrowserTime.textContent = now.toLocaleTimeString('en-US', { hour12: false });
+
+                // Internet status (always online for offline)
+                headerInternet.textContent = 'Online';
+                headerInternet.style.color = '#34d399';
+
+                // DST for Pune
+                const puneDst = isDst('Asia/Kolkata');
+                headerDst.textContent = puneDst ? 'DST Active' : 'No DST';
+                headerDst.style.color = puneDst ? '#fbbf24' : 'var(--text-muted)';
+            }
+
+            // =============================================================
+            // BACKGROUND SCENE
+            // =============================================================
+            function updateBackground() {
+                const now = new Date();
+                const d = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+                const hours = d.getHours() + d.getMinutes() / 60;
+
+                let scene = 'night';
+                if (hours >= 6 && hours < 9) scene = 'morning';
+                else if (hours >= 9 && hours < 18) scene = 'day';
+                else if (hours >= 18 && hours < 21) scene = 'evening';
+                else scene = 'night';
+
+                bgScene.className = scene;
+            }
+
+            // =============================================================
+            // COPY FUNCTIONS
+            // =============================================================
+            function showToast(msg) {
+                toastMsg.textContent = msg;
+                toast.classList.add('show');
+                clearTimeout(toast._timer);
+                toast._timer = setTimeout(() => toast.classList.remove('show'), 2400);
+            }
+
+            function getTimeStrForCopy(tz) {
+                const time = getTimeInTz(tz, false);
+                const date = getDateInTz(tz);
+                return `${time.hh}:${time.mm}:${time.ss} ${time.ampm} · ${date.weekday}, ${date.full}`;
+            }
+
+            function handleCopy(type) {
+                let text = '';
+                if (type === 'pune') {
+                    const loc = LOCATIONS[0];
+                    text = `Pune, India · ${getTimeStrForCopy(loc.tz)}`;
+                } else if (type === 'la') {
+                    const loc = LOCATIONS[1];
+                    text = `Los Angeles, CA · ${getTimeStrForCopy(loc.tz)}`;
+                } else if (type === 'ny') {
+                    const loc = LOCATIONS[2];
+                    text = `New York, NY · ${getTimeStrForCopy(loc.tz)}`;
+                } else if (type === 'all') {
+                    const parts = LOCATIONS.map(l =>
+                        `${l.city}: ${getTimeStrForCopy(l.tz)}`
+                    );
+                    text = `iSurveillanz Global Times\n${parts.join('\n')}`;
+                } else if (type === 'monitoring') {
+                    const now = new Date().toLocaleString('en-US', { hour12: false });
+                    text = `🛡 Monitoring Active · ${now} · iSurveillanz`;
+                } else if (type === 'date') {
+                    const now = new Date();
+                    text = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long',
+                        day: 'numeric' });
+                } else if (type === 'status') {
+                    const parts = LOCATIONS.map(l => {
+                        const st = getStatusForTz(l.tz);
+                        return `${l.flag} ${l.city}: ${st.icon} ${st.label}`;
+                    });
+                    text = `iSurveillanz Status Report\n${parts.join('\n')}`;
+                }
+
+                if (text) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        showToast('✅ Copied Successfully');
+                    }).catch(() => {
+                        // Fallback
+                        const ta = document.createElement('textarea');
+                        ta.value = text;
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        ta.remove();
+                        showToast('✅ Copied Successfully');
+                    });
+                }
+            }
+
+            // =============================================================
+            // KEYBOARD SHORTCUTS
+            // =============================================================
+            document.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                if (key === 'f' && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault();
+                    toggleFullscreen();
+                } else if (key === 'c' && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault();
+                    handleCopy('all');
+                } else if (key === 'd' && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault();
+                    setTheme('dark');
+                } else if (key === 'l' && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault();
+                    setTheme('light');
+                } else if (key === 't' && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault();
+                    toggleFormat();
+                }
+            });
+
+            // =============================================================
+            // FULLSCREEN
+            // =============================================================
+            function toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    document.exitFullscreen().catch(() => {});
+                }
+            }
+
+            // =============================================================
+            // THEME
+            // =============================================================
+            function setTheme(theme) {
+                document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+                const darkBtn = $('#btn-dark');
+                const lightBtn = $('#btn-light');
+                const autoBtn = $('#btn-theme-auto');
+                darkBtn.classList.toggle('active', theme === 'dark');
+                lightBtn.classList.toggle('active', theme === 'light');
+                autoBtn.classList.toggle('active', theme === 'auto');
+                if (theme === 'auto') {
+                    const hour = new Date().getHours();
+                    const isDark = hour < 6 || hour >= 18;
+                    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+                }
+                localStorage.setItem('isurveillanz-theme', theme);
+            }
+
+            function loadTheme() {
+                const saved = localStorage.getItem('isurveillanz-theme') || 'dark';
+                setTheme(saved);
+            }
+
+            // =============================================================
+            // TIME FORMAT TOGGLE
+            // =============================================================
+            function toggleFormat() {
+                use24Hour = !use24Hour;
+                const btn12 = $('#btn-format-12');
+                const btn24 = $('#btn-format-24');
+                btn12.classList.toggle('active', !use24Hour);
+                btn24.classList.toggle('active', use24Hour);
+                localStorage.setItem('isurveillanz-format', use24Hour ? '24' : '12');
+                updateAll();
+            }
+
+            function loadFormat() {
+                const saved = localStorage.getItem('isurveillanz-format');
+                if (saved === '24') {
+                    use24Hour = true;
+                    $('#btn-format-12').classList.remove('active');
+                    $('#btn-format-24').classList.add('active');
+                } else {
+                    use24Hour = false;
+                    $('#btn-format-12').classList.add('active');
+                    $('#btn-format-24').classList.remove('active');
+                }
+            }
+
+            // =============================================================
+            // UPDATE ALL
+            // =============================================================
+            function updateAll() {
+                updateClockCards();
+                updateTimelines();
+                renderDiffSection();
+                updateNextEvents();
+                updateMonitorPanel();
+                updateHeader();
+                updateBackground();
+            }
+
+            // =============================================================
+            // INIT
+            // =============================================================
+            function init() {
+                loadTheme();
+                loadFormat();
+
+                renderClockCards();
+                renderTimelines();
+                renderDiffSection();
+                renderNextEvents();
+                renderMonitorPanel();
+
+                updateAll();
+
+                // Event listeners
+                $('#btn-fullscreen').addEventListener('click', toggleFullscreen);
+
+                $('#btn-dark').addEventListener('click', () => setTheme('dark'));
+                $('#btn-light').addEventListener('click', () => setTheme('light'));
+                $('#btn-theme-auto').addEventListener('click', () => setTheme('auto'));
+
+                $('#btn-format-12').addEventListener('click', () => {
+                    if (use24Hour) toggleFormat();
+                });
+                $('#btn-format-24').addEventListener('click', () => {
+                    if (!use24Hour) toggleFormat();
+                });
+
+                $('#btn-copy-all').addEventListener('click', () => handleCopy('all'));
+
+                document.querySelectorAll('.btn-copy[data-copy]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const type = btn.dataset.copy;
+                        handleCopy(type);
+                    });
+                });
+
+                document.querySelectorAll('.btn-qm').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const msg = btn.dataset.msg;
+                        if (msg) {
+                            navigator.clipboard.writeText(msg).then(() => {
+                                showToast('✅ Copied: ' + msg);
+                            }).catch(() => {
+                                const ta = document.createElement('textarea');
+                                ta.value = msg;
+                                document.body.appendChild(ta);
+                                ta.select();
+                                document.execCommand('copy');
+                                ta.remove();
+                                showToast('✅ Copied: ' + msg);
+                            });
+                        }
+                    });
+                });
+
+                // Auto-refresh every second
+                setInterval(updateAll, 1000);
+
+                // Resize handler for analog clocks
+                let resizeTimer;
+                window.addEventListener('resize', () => {
+                    clearTimeout(resizeTimer);
+                    resizeTimer = setTimeout(() => updateAnalogClocks(), 200);
+                });
+
+                console.log('🌍 iSurveillanz Global Time Dashboard v1.0');
+                console.log('📌 Keyboard shortcuts: F (fullscreen), C (copy all), D (dark), L (light), T (12/24)');
+            }
+
+            // Start when DOM ready
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+
+        })();
+    </script>
+
+</body>
+</html>
